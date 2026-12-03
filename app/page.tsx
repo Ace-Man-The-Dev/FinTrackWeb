@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AuthLoading,
   Authenticated,
   Unauthenticated,
   useMutation,
@@ -23,7 +24,13 @@ export default function Home() {
         <h1 className="text-4xl font-bold text-center">
           Convex + Next.js + Clerk
         </h1>
+        <AuthLoading>
+          <div className="mx-auto">
+            <p>Checking your session...</p>
+          </div>
+        </AuthLoading>
         <Authenticated>
+          <ViewerBadge />
           <Content />
         </Authenticated>
         <Unauthenticated>
@@ -48,6 +55,29 @@ function SignInForm() {
           Sign up
         </button>
       </SignUpButton>
+    </div>
+  );
+}
+
+function ViewerBadge() {
+  const viewer = useQuery(api.users.viewer);
+
+  if (viewer === undefined) {
+    return (
+      <div className="mx-auto">
+        <p>Loading your account...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto text-sm text-slate-600 dark:text-slate-400">
+      <p>
+        Signed in as{" "}
+        <span className="font-bold text-foreground">
+          {viewer?.email ?? viewer?.name ?? "unknown user"}
+        </span>
+      </p>
     </div>
   );
 }
