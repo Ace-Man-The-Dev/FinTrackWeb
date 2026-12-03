@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory</title>
+<style>
+  :root {
+    --bg: #fafaf9; --panel: #ffffff; --line: #e7e5e4; --text: #1c1917; --muted: #78716c;
+    --pass: #15803d; --pass-bg: #dcfce7; --chg: #b45309; --chg-bg: #fef3c7;
+    --esc: #b91c1c; --esc-bg: #fee2e2; --run: #2563eb; --pend: #d6d3d1;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0a09; --panel: #1c1917; --line: #292524; --text: #f5f5f4; --muted: #a8a29e;
+      --pass: #4ade80; --pass-bg: #14532d55; --chg: #fbbf24; --chg-bg: #78350f55;
+      --esc: #f87171; --esc-bg: #7f1d1d55; --run: #60a5fa; --pend: #44403c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 20px 24px 8px; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+                  background: var(--pass); margin-right: 6px; vertical-align: 1px; }
+  .live.off::before { background: var(--esc); }
+  .alert { margin: 8px 24px 0; padding: 10px 14px; border-radius: 8px; background: var(--esc-bg);
+           color: var(--esc); font-weight: 600; display: none; }
+  .board { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 12px;
+           padding: 16px 24px 32px; overflow-x: auto; }
+  .col { min-height: 60vh; }
+  .col h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+            margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  .col h2 .n { font-variant-numeric: tabular-nums; background: var(--line); color: var(--text);
+               border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+  .col h2 .n:empty { display: none; }
+  .col h2 .arrow { opacity: .5; }
+  .col.human h2 { color: var(--esc); }
+  .col.human { background: var(--esc-bg); border-radius: 10px; padding: 10px; margin: -10px 0; }
+  .empty { color: var(--muted); font-size: 12px; border: 1px dashed var(--line); border-radius: 8px;
+           padding: 14px; text-align: center; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+          padding: 12px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s, transform .15s; }
+  .card:hover { border-color: var(--muted); transform: translateY(-1px); }
+  .card:focus-visible { outline: 2px solid var(--run); outline-offset: 2px; }
+  .card.human { border: 2px solid var(--esc); }
+  .card.moved { animation: moved 1.2s ease-out; }
+  @keyframes moved { from { box-shadow: 0 0 0 4px var(--run); } to { box-shadow: 0 0 0 0 transparent; } }
+  .id { font: 11px var(--mono); color: var(--muted); }
+  .title { font-weight: 600; margin: 2px 0 8px; }
+  .round { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+  .round .r { font: 10px var(--mono); color: var(--muted); width: 20px; }
+  .chip { font: 600 10px var(--mono); padding: 2px 6px; border-radius: 999px; border: 1px solid var(--pend);
+          color: var(--muted); }
+  .chip.PASS { background: var(--pass-bg); color: var(--pass); border-color: transparent; }
+  .chip.CHANGES { background: var(--chg-bg); color: var(--chg); border-color: transparent; }
+  .chip.pending.now { border-color: var(--run); color: var(--run); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .4; } }
+  .working { font-size: 12px; color: var(--run); }
+  .working::before { content: "● "; animation: pulse 1.4s infinite; }
+  .tag { display: inline-block; font: 600 10px var(--mono); padding: 2px 6px; border-radius: 4px; margin-top: 8px; }
+  .tag.APPROVE { background: var(--pass-bg); color: var(--pass); }
+  .tag.ESCALATE { background: var(--esc-bg); color: var(--esc); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100%); background: var(--panel);
+          border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .2s;
+          display: flex; flex-direction: column; box-shadow: -12px 0 32px #0002; }
+  aside.open { transform: none; }
+  aside .top { padding: 16px 20px 0; display: flex; justify-content: space-between; align-items: start; }
+  aside button.x { background: none; border: 0; font-size: 22px; color: var(--muted); cursor: pointer; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .tabs button { font: 12px var(--mono); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
+                 background: none; color: var(--text); cursor: pointer; }
+  .tabs button.on { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .doc { padding: 4px 20px 40px; overflow-y: auto; }
+  .doc h1 { font-size: 20px; margin: 16px 0 8px; } .doc h2 { font-size: 16px; margin: 20px 0 6px; }
+  .doc h3 { font-size: 14px; margin: 16px 0 4px; }
+  .doc code { font: 12px var(--mono); background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+  .doc pre { background: var(--bg); border: 1px solid var(--line); padding: 10px; border-radius: 8px; overflow-x: auto; }
+  .doc pre code { background: none; padding: 0; }
+  .doc a { color: var(--run); }
+  .verdict { margin-top: 16px; padding: 8px 12px; border-radius: 8px; font: 700 13px var(--mono); }
+  .verdict.PASS, .verdict.APPROVE { background: var(--pass-bg); color: var(--pass); }
+  .verdict.CHANGES { background: var(--chg-bg); color: var(--chg); }
+  .verdict.ESCALATE { background: var(--esc-bg); color: var(--esc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Factory</h1>
+  <span class="meta live off" id="status">connecting…</span>
+  <span class="meta" id="counts"></span>
+</header>
+<div class="alert" id="alert"></div>
+<main class="board" id="board"></main>
+<aside id="drawer" aria-label="Job files">
+  <div class="top"><div><div class="id" id="d-id"></div><div class="title" id="d-title"></div></div>
+    <button class="x" id="close" aria-label="Close">×</button></div>
+  <nav class="tabs" id="tabs"></nav>
+  <article class="doc" id="doc"></article>
+</aside>
+<script>
+const STAGES = [
+  ["spec", "Spec"], ["build", "Build"], ["review", "Review"],
+  ["approval", "Approval"], ["needs-human", "Needs human"], ["merged", "Merged"],
+];
+const LENSES = [["security", "SEC"], ["ux", "UX"], ["ui", "UI"], ["code", "CODE"]];
+const WORKING = { spec: "spec-writer", build: "builder", approval: "approver" };
+let last = "", lastStage = {}, board = { jobs: [] }, openJob = null, openFile = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function poll() {
+  const st = document.getElementById("status");
+  try {
+    const res = await fetch("board.json", { cache: "no-store" });
+    const text = await res.text();
+    board = JSON.parse(text);
+    st.className = "meta live";
+    st.textContent = "live" + (board.updated ? " · updated " + new Date(board.updated).toLocaleTimeString() : "");
+    if (text !== last) { last = text; render(); if (openJob) loadTabs(); }
+  } catch (e) {
+    st.className = "meta live off";
+    st.textContent = location.protocol === "file:" ? "serve me: cd factory && python3 -m http.server" : "board.json unreachable";
+  }
+}
+
+function roundRow(n, reviews, current) {
+  const chips = LENSES.map(([k, label]) => {
+    const v = reviews?.[k] || "pending";
+    return `<span class="chip ${v}${current && v === "pending" ? " now" : ""}" title="${k}: ${v}">${label}</span>`;
+  }).join("");
+  return `<div class="round"><span class="r">R${n}</span>${chips}</div>`;
+}
+
+function card(j) {
+  const rounds = (j.history || []).map((r, i) => roundRow(i + 1, r, false));
+  if (j.round > 0) rounds.push(roundRow(j.round, j.reviews, j.stage === "review"));
+  const moved = lastStage[j.id] && lastStage[j.id] !== j.stage ? " moved" : "";
+  lastStage[j.id] = j.stage;
+  return `<div class="card${j.stage === "needs-human" ? " human" : ""}${moved}" tabindex="0" data-id="${esc(j.id)}">
+    <div class="id">${esc(j.id)}</div>
+    <div class="title">${esc(j.title || j.id)}</div>
+    ${WORKING[j.stage] ? `<div class="working">${WORKING[j.stage]} working</div>` : ""}
+    ${rounds.join("")}
+    ${j.decision ? `<span class="tag ${esc(j.decision)}">${esc(j.decision)}</span>` : ""}
+    ${j.note ? `<div class="note">${esc(j.note)}</div>` : ""}
+  </div>`;
+}
+
+function render() {
+  const jobs = board.jobs || [];
+  document.getElementById("board").innerHTML = STAGES.map(([key, label], i) => {
+    const list = jobs.filter(j => j.stage === key);
+    return `<section class="col ${key === "needs-human" ? "human" : ""}">
+      <h2><span>${label} <span class="n">${list.length || ""}</span></span>${i < 3 ? '<span class="arrow">→</span>' : ""}</h2>
+      ${list.length ? list.map(card).join("") : `<div class="empty">—</div>`}
+    </section>`;
+  }).join("");
+  const human = jobs.filter(j => j.stage === "needs-human");
+  const alert = document.getElementById("alert");
+  alert.style.display = human.length ? "block" : "none";
+  alert.textContent = human.length ? `${human.length} job${human.length > 1 ? "s" : ""} waiting for you: ` +
+    human.map(j => j.id).join(", ") + " — run /factory approve <id> or /factory rework <id> <note>" : "";
+  const merged = jobs.filter(j => j.stage === "merged").length;
+  document.getElementById("counts").textContent = jobs.length ? `${jobs.length} jobs · ${merged} merged` : "no jobs yet — run /factory <feature>";
+  if (!jobs.length) document.querySelector(".col .empty").textContent = "Waiting for the first job";
+}
+
+// ---- drawer ----
+async function exists(path) {
+  try { const r = await fetch(path, { method: "HEAD", cache: "no-store" }); return r.ok; } catch { return false; }
+}
+
+async function loadTabs() {
+  const j = (board.jobs || []).find(x => x.id === openJob);
+  if (!j) return;
+  document.getElementById("d-id").textContent = j.id + " · " + (j.branch || "");
+  document.getElementById("d-title").textContent = j.title || "";
+  const base = `jobs/${j.id}/`;
+  const files = ["spec.md", "build.md"];
+  for (let n = 1; n <= (j.round || 0); n++) for (const [k] of LENSES) files.push(`round-${n}/review-${k}.md`);
+  files.push("rework.md", "decision.md");
+  const found = (await Promise.all(files.map(async f => (await exists(base + f)) ? f : null))).filter(Boolean);
+  if (!found.includes(openFile)) openFile = found[found.length - 1] || null;
+  document.getElementById("tabs").innerHTML = found.map(f =>
+    `<button data-f="${esc(f)}" class="${f === openFile ? "on" : ""}">${esc(f.replace("review-", ""))}</button>`).join("")
+    || `<span class="meta">No files yet.</span>`;
+  showFile();
+}
+
+async function showFile() {
+  const doc = document.getElementById("doc");
+  if (!openFile) { doc.innerHTML = ""; return; }
+  const r = await fetch(`jobs/${openJob}/${openFile}`, { cache: "no-store" });
+  doc.innerHTML = r.ok ? md(await r.text()) : `<p class="meta">Not found.</p>`;
+}
+
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[\s(])\*([^*]+)\*/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+
+function md(src) {
+  const lines = src.replace(/\r/g, "").split("\n");
+  let out = "", i = 0;
+  const first = lines.find(l => l.trim());
+  const m = first && first.match(/^(?:VERDICT:\s*)?(PASS|CHANGES|APPROVE|ESCALATE)\b/);
+  if (m) { out += `<div class="verdict ${m[1]}">${esc(first.trim())}</div>`; i = lines.indexOf(first) + 1; }
+  let para = [];
+  const flush = () => { if (para.length) out += `<p>${inline(para.join(" "))}</p>`; para = []; };
+  for (; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.startsWith("```")) {
+      flush(); const code = [];
+      while (++i < lines.length && !lines[i].startsWith("```")) code.push(lines[i]);
+      out += `<pre><code>${esc(code.join("\n"))}</code></pre>`;
+    } else if (/^#{1,6}\s/.test(l)) {
+      flush(); const h = l.match(/^#+/)[0].length;
+      out += `<h${h}>${inline(l.slice(h).trim())}</h${h}>`;
+    } else if (/^\s*([-*]|\d+\.)\s/.test(l)) {
+      flush(); const ordered = /^\s*\d+\./.test(l), items = [];
+      while (i < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s/, ""));
+      i--; const t = ordered ? "ol" : "ul";
+      out += `<${t}>${items.map(x => `<li>${inline(x)}</li>`).join("")}</${t}>`;
+    } else if (!l.trim()) flush();
+    else para.push(l.trim());
+  }
+  flush();
+  return out;
+}
+
+document.getElementById("board").addEventListener("click", e => {
+  const c = e.target.closest(".card"); if (!c) return;
+  openJob = c.dataset.id; openFile = null;
+  document.getElementById("drawer").classList.add("open"); loadTabs();
+});
+document.getElementById("board").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.classList.contains("card")) e.target.click();
+});
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  openFile = b.dataset.f;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  showFile();
+});
+const close = () => { document.getElementById("drawer").classList.remove("open"); openJob = null; };
+document.getElementById("close").onclick = close;
+document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+
+poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>
