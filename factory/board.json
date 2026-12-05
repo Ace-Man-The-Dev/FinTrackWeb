@@ -1,4 +1,7 @@
-{
-  "updated": null,
-  "jobs": []
-}
+{ "updated": "2026-12-03T20:45:12Z",
+  "jobs": [ { "id": "001-clerk-google-auth", "title": "Clerk + Convex auth wiring with Google sign-in",
+    "branch": "feature/001-clerk-google-auth", "builder": "a070213493cf160e8",
+    "stage": "merged", "round": 2,
+    "reviews": { "security": "PASS", "ux": "PASS", "ui": "PASS", "code": "PASS" },
+    "history": [ { "security": "PASS", "ux": "PASS", "ui": "PASS", "code": "PASS" } ],
+    "decision": "APPROVE", "note": "merged 5d771ab" } ] }
