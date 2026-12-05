@@ -1,11 +1,19 @@
 import Home from "./inner";
 import { preloadQuery, preloadedQueryResult } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
+import { auth } from "@clerk/nextjs/server";
 
 export default async function ServerPage() {
-  const preloaded = await preloadQuery(api.myFunctions.listNumbers, {
-    count: 3,
-  });
+  // Clerk-issued JWT from the "convex" template, so the server-side Convex
+  // call runs as the signed-in user. Clerk caches and refreshes it.
+  const token =
+    (await (await auth()).getToken({ template: "convex" })) ?? undefined;
+
+  const preloaded = await preloadQuery(
+    api.myFunctions.listNumbers,
+    { count: 3 },
+    { token },
+  );
 
   const data = preloadedQueryResult(preloaded);
 
